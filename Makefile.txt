@@ -1,0 +1,187 @@
+.PHONY: help setup start stop restart logs generate crud spark-batch spark-streaming dashboard clean all
+
+# Couleurs pour les messages
+GREEN := \033[0;32m
+YELLOW := \033[1;33m
+RED := \033[0;31m
+NC := \033[0m
+
+help: ## Afficher cette aide
+	@echo "$(GREEN)LearnTrack - Commandes disponibles :$(NC)"
+	@echo ""
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(YELLOW)%-20s$(NC) %s\n", $$1, $$2}'
+	@echo ""
+
+setup: ## Installation complète (première fois)
+	@echo "$(GREEN)🚀 Installation de LearnTrack...$(NC)"
+	@chmod +x quick_start.sh
+	@./quick_start.sh
+
+start: ## Démarrer tous les services
+	@echo "$(GREEN)▶️  Démarrage des services...$(NC)"
+	@docker-compose up -d
+	@echo "$(GREEN)✅ Services démarrés !$(NC)"
+	@echo ""
+	@echo "Services disponibles :"
+	@echo "  • MongoDB     : mongodb://localhost:27017"
+	@echo "  • Spark UI    : http://localhost:8080"
+	@echo "  • Kafka       : localhost:9092"
+
+stop: ## Arrêter tous les services
+	@echo "$(YELLOW)⏸️  Arrêt des services...$(NC)"
+	@docker-compose stop
+	@echo "$(GREEN)✅ Services arrêtés$(NC)"
+
+restart: stop start ## Redémarrer tous les services
+
+down: ## Arrêter et supprimer les containers
+	@echo "$(RED)🗑️  Suppression des containers...$(NC)"
+	@docker-compose down
+	@echo "$(GREEN)✅ Containers supprimés$(NC)"
+
+logs: ## Afficher les logs de tous les services
+	@docker-compose logs -f
+
+logs-mongo: ## Afficher les logs MongoDB
+	@docker-compose logs -f mongodb
+
+logs-spark: ## Afficher les logs Spark
+	@docker-compose logs -f spark-master spark-worker
+
+logs-kafka: ## Afficher les logs Kafka
+	@docker-compose logs -f kafka zookeeper
+
+ps: ## Afficher l'état des services
+	@docker-compose ps
+
+generate: ## Générer les données de test (Q1)
+	@echo "$(GREEN)📊 Génération des données...$(NC)"
+	@python data_generator.py
+	@echo "$(GREEN)✅ Données générées$(NC)"
+
+crud: ## Exécuter les opérations CRUD (Q1-Q6)
+	@echo "$(GREEN)🔄 Exécution des opérations CRUD...$(NC)"
+	@python crud_operations.py
+
+spark-batch: ## Lancer le job Spark Batch (Q5)
+	@echo "$(GREEN)⚡ Lancement du job Spark Batch...$(NC)"
+	@docker exec -it learntrack_spark_master spark-submit \
+		--packages org.mongodb.spark:mongo-spark-connector_2.12:10.1.1 \
+		/opt/spark_jobs/spark_batch_job.py
+	@echo "$(GREEN)✅ Job Spark Batch terminé$(NC)"
+
+spark-streaming: ## Lancer le job Spark Streaming (Q4 & Q6)
+	@echo "$(GREEN)⚡ Lancement du job Spark Streaming...$(NC)"
+	@docker exec -it learntrack_spark_master spark-submit \
+		--packages org.mongodb.spark:mongo-spark-connector_2.12:10.1.1 \
+		/opt/spark_jobs/spark_streaming_job.py batch
+	@echo "$(GREEN)✅ Job Spark Streaming terminé$(NC)"
+
+spark-streaming-kafka: ## Lancer le job Spark Streaming avec Kafka
+	@echo "$(GREEN)⚡ Lancement du job Spark Streaming (Kafka)...$(NC)"
+	@docker exec -it learntrack_spark_master spark-submit \
+		--packages org.mongodb.spark:mongo-spark-connector_2.12:10.1.1,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 \
+		/opt/spark_jobs/spark_streaming_job.py streaming
+
+dashboard: ## Lancer le dashboard Streamlit
+	@echo "$(GREEN)📊 Démarrage du dashboard...$(NC)"
+	@echo "$(YELLOW)Ouvrir dans le navigateur : http://localhost:8501$(NC)"
+	@streamlit run dashboard.py
+
+mongo-shell: ## Ouvrir le shell MongoDB
+	@docker exec -it learntrack_mongodb mongosh -u admin -p admin123 learntrack
+
+mongo-stats: ## Afficher les statistiques MongoDB
+	@docker exec -it learntrack_mongodb mongosh -u admin -p admin123 learntrack --eval "db.stats()"
+
+kafka-topics: ## Lister les topics Kafka
+	@docker exec -it learntrack_kafka kafka-topics --list --bootstrap-server localhost:9092
+
+kafka-create-topic: ## Créer le topic student_activities
+	@docker exec -it learntrack_kafka kafka-topics \
+		--create \
+		--topic student_activities \
+		--bootstrap-server localhost:9092 \
+		--partitions 3 \
+		--replication-factor 1
+
+clean-data: ## Supprimer toutes les données MongoDB
+	@echo "$(RED)⚠️  Suppression de toutes les données MongoDB...$(NC)"
+	@docker exec -it learntrack_mongodb mongosh -u admin -p admin123 learntrack --eval \
+		"db.activity_logs.deleteMany({}); \
+		 db.student_profiles.deleteMany({}); \
+		 db.engagement_scores.deleteMany({}); \
+		 db.daily_reports.deleteMany({}); \
+		 db.region_alerts.deleteMany({});"
+	@echo "$(GREEN)✅ Données supprimées$(NC)"
+
+clean: down ## Tout nettoyer (containers + volumes)
+	@echo "$(RED)🗑️  Nettoyage complet...$(NC)"
+	@docker-compose down -v
+	@rm -rf venv __pycache__ .streamlit
+	@echo "$(GREEN)✅ Nettoyage terminé$(NC)"
+
+test: generate crud spark-batch spark-streaming ## Exécuter tous les tests
+	@echo "$(GREEN)✅ Tous les tests passés !$(NC)"
+
+all: setup start generate crud spark-batch dashboard ## Installation et démo complète
+
+demo: start ## Démo rapide
+	@echo "$(GREEN)🎬 Démarrage de la démo...$(NC)"
+	@sleep 10
+	@make generate
+	@sleep 2
+	@make crud
+	@sleep 2
+	@make spark-batch
+	@echo ""
+	@echo "$(GREEN)✅ Démo terminée !$(NC)"
+	@echo "$(YELLOW)Lancer maintenant : make dashboard$(NC)"
+
+backup: ## Backup MongoDB
+	@echo "$(GREEN)💾 Backup MongoDB...$(NC)"
+	@mkdir -p backups
+	@docker exec learntrack_mongodb mongodump \
+		--uri="mongodb://admin:admin123@localhost:27017/learntrack" \
+		--out=/tmp/backup
+	@docker cp learntrack_mongodb:/tmp/backup ./backups/backup_$(shell date +%Y%m%d_%H%M%S)
+	@echo "$(GREEN)✅ Backup créé$(NC)"
+
+install-deps: ## Installer les dépendances Python
+	@echo "$(GREEN)📦 Installation des dépendances...$(NC)"
+	@pip install --upgrade pip
+	@pip install -r requirements.txt
+	@echo "$(GREEN)✅ Dépendances installées$(NC)"
+
+venv: ## Créer l'environnement virtuel
+	@echo "$(GREEN)🐍 Création de l'environnement virtuel...$(NC)"
+	@python3 -m venv venv
+	@echo "$(GREEN)✅ Environnement créé$(NC)"
+	@echo "$(YELLOW)Activer avec : source venv/bin/activate$(NC)"
+
+check: ## Vérifier que tout fonctionne
+	@echo "$(GREEN)🔍 Vérification du système...$(NC)"
+	@echo ""
+	@echo "Docker :"
+	@docker --version
+	@echo ""
+	@echo "Docker Compose :"
+	@docker-compose --version
+	@echo ""
+	@echo "Python :"
+	@python --version
+	@echo ""
+	@echo "Services Docker :"
+	@docker-compose ps
+	@echo ""
+	@echo "$(GREEN)✅ Vérification terminée$(NC)"
+
+report: ## Générer un rapport des métriques
+	@echo "$(GREEN)📊 Génération du rapport...$(NC)"
+	@docker exec -it learntrack_mongodb mongosh -u admin -p admin123 learntrack --eval \
+		"print('=== STATISTIQUES LEARNTRACK ==='); \
+		 print('Profils étudiants:', db.student_profiles.countDocuments({})); \
+		 print('Logs d\'activité:', db.activity_logs.countDocuments({})); \
+		 print('Scores d\'engagement:', db.engagement_scores.countDocuments({})); \
+		 print('Rapports quotidiens:', db.daily_reports.countDocuments({})); \
+		 print('Alertes sécurité:', db.region_alerts.countDocuments({}));"

@@ -1,0 +1,21 @@
+
+
+pymongo==4.6.1
+
+
+faker==22.0.0
+
+# Spark
+pyspark==3.5.0
+
+# Kafka (optionnel)
+kafka-python==2.0.2
+
+# Dashboard
+streamlit==1.30.0
+plotly==5.18.0
+pandas==2.1.4
+
+# Utilities
+python-dateutil==2.8.2
+numpy==1.26.3

@@ -1,0 +1,71 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: learntrack_mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: learntrackHK
+    volumes:
+      - mongodb_data:/data/db
+      - ./init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - learntrack_network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: learntrack_zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - learntrack_network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: learntrack_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9093,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    networks:
+      - learntrack_network
+
+  spark-master:
+    image: apache/spark:3.5.2
+    container_name: learntrack_spark_master
+    command: bash -c "/opt/spark/sbin/start-master.sh && tail -f /dev/null"
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    networks:
+      - learntrack_network
+
+  spark-worker:
+    image: apache/spark:3.5.2
+    container_name: learntrack_spark_worker
+    depends_on:
+      - spark-master
+    command: bash -c "/opt/spark/sbin/start-worker.sh spark://learntrack_spark_master:7077 && tail -f /dev/null"
+    networks:
+      - learntrack_network
+
+volumes:
+  mongodb_data:
+
+networks:
+  learntrack_network:
+    driver: bridge
