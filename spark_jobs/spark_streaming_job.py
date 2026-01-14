@@ -24,7 +24,7 @@ def create_spark_session():
         .config("spark.mongodb.output.uri", MONGO_URI) \
         .config("spark.jars.packages", 
                 "org.mongodb.spark:mongo-spark-connector_2.12:10.1.1,"
-                "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0") \
+                "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.2") \
         .getOrCreate()
 
 def detect_multi_region_access(df, time_window_minutes=30):
@@ -112,7 +112,7 @@ def write_to_mongodb(df, collection):
     df.write \
         .format("mongodb") \
         .mode("append") \
-        .option("database", "learntrack") \
+        .option("database", "learntrackHK") \
         .option("collection", collection) \
         .save()
 
@@ -205,7 +205,7 @@ def batch_from_mongodb():
     # Lire les activités depuis MongoDB
     df = spark.read \
         .format("mongodb") \
-        .option("database", "learntrack") \
+        .option("database", "learntrackHK") \
         .option("collection", "activity_logs") \
         .load()
     

@@ -12,8 +12,17 @@ import json
 fake = Faker()
 
 # Configuration MongoDB
-MONGO_URI = "mongodb://admin:admin123@localhost:27017/?authSource=admin"
-DB_NAME = "learntrackHK"
+# MONGO_URI = "mongodb://admin:admin123@localhost:27017/?authSource=admin"
+# DB_NAME = "learntrackHK"
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+DB_NAME = os.getenv("DB_NAME", "learntrackHK")
+
+
 COURSES = [
     "CS101_Python", "CS102_DataStructures", "CS201_Algorithms",
     "DB101_SQL", "DB201_NoSQL", "ML101_Introduction",

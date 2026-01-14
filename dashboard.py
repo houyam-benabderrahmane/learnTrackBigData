@@ -12,8 +12,15 @@ from datetime import datetime, timedelta
 import numpy as np
 
 # Configuration MongoDB
-MONGO_URI = "mongodb://admin:admin123@localhost:27017/"
-DB_NAME = "learntrackHK"
+# MONGO_URI = "mongodb://admin:admin123@localhost:27017/"
+# DB_NAME = "learntrackHK"
+import os
+from dotenv import load_dotenv
+load_dotenv()
+# MONGO_URI = "mongodb://admin:admin123@localhost:27017/"
+# MONGO_URI = "mongodb://learntrack_user:learntrack_pass@localhost:27017/learntrackHK?authSource=learntrackHK"
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+DB_NAME = os.getenv("DB_NAME", "learntrackHK")
 
 # Configuration de la page
 st.set_page_config(

@@ -34,7 +34,7 @@ def generate_daily_course_report(spark, target_date=None):
     # Lire les activités depuis MongoDB
     df = spark.read \
         .format("mongodb") \
-        .option("database", "learntrack") \
+        .option("database", "learntrackHK") \
         .option("collection", "activity_logs") \
         .load()
     
@@ -170,7 +170,7 @@ def generate_daily_course_report(spark, target_date=None):
     spark_df.write \
         .format("mongodb") \
         .mode("append") \
-        .option("database", "learntrack") \
+        .option("database", "learntrackHK") \
         .option("collection", "daily_reports") \
         .save()
     
@@ -190,7 +190,7 @@ def generate_weekly_summary(spark):
     # Lire les activités
     df = spark.read \
         .format("mongodb") \
-        .option("database", "learntrack") \
+        .option("database", "learntrackHK") \
         .option("collection", "activity_logs") \
         .load()
     
@@ -228,7 +228,7 @@ def compare_courses(spark):
     
     df = spark.read \
         .format("mongodb") \
-        .option("database", "learntrack") \
+        .option("database", "learntrackHK") \
         .option("collection", "activity_logs") \
         .load()
     

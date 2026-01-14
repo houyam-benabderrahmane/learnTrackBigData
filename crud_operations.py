@@ -5,11 +5,16 @@ Implémentation de toutes les requêtes (Q1-Q6)
 
 from pymongo import MongoClient
 from datetime import datetime, timedelta
-from bson import ObjectId
-import json
 
-MONGO_URI = "mongodb://admin:admin123@localhost:27017/"
-DB_NAME = "learntrackHK"
+
+
+import os
+from dotenv import load_dotenv
+load_dotenv()
+# MONGO_URI = "mongodb://admin:admin123@localhost:27017/"
+# MONGO_URI = "mongodb://learntrack_user:learntrack_pass@localhost:27017/learntrackHK?authSource=learntrackHK"
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+DB_NAME = os.getenv("DB_NAME", "learntrackHK")
 
 class LearnTrackCRUD:
     def __init__(self):
@@ -28,15 +33,15 @@ class LearnTrackCRUD:
         try:
             if isinstance(activities, list):
                 result = self.db.activity_logs.insert_many(activities)
-                print(f"✅ {len(result.inserted_ids)} logs insérés avec succès")
+                print(f" {len(result.inserted_ids)} logs insérés avec succès")
                 return result.inserted_ids
             else:
                 result = self.db.activity_logs.insert_one(activities)
-                print(f"✅ 1 log inséré avec ID : {result.inserted_id}")
+                print(f" 1 log inséré avec ID : {result.inserted_id}")
                 return result.inserted_id
                 
         except Exception as e:
-            print(f"❌ Erreur lors de l'insertion : {e}")
+            print(f" Erreur lors de l'insertion : {e}")
             return None
     
     # ==================== Q2 : RETRIEVE LAST 20 ACTIVITIES ====================
@@ -55,16 +60,16 @@ class LearnTrackCRUD:
                 {"student_id": student_id}
             ).sort("timestamp", -1).limit(limit))
             
-            print(f"✅ {len(activities)} activités trouvées\n")
+            print(f" {len(activities)} activités trouvées\n")
             
             # Affichage formaté
-            for i, activity in enumerate(activities[:5], 1):  # Afficher les 5 premières
+            for i, activity in enumerate(activities, 1):  # Afficher les 5 premières
                 print(f"{i}. [{activity['timestamp'].strftime('%Y-%m-%d %H:%M:%S')}] "
                       f"{activity['activity_type']} - {activity['course_id']} "
                       f"(Région: {activity['region']})")
             
-            if len(activities) > 5:
-                print(f"   ... et {len(activities) - 5} autres activités")
+            # if len(activities) > 5:
+            #     print(f"   ... et {len(activities) - 5} autres activités")
             
             return activities
             
@@ -91,12 +96,12 @@ class LearnTrackCRUD:
             )
             
             if result.matched_count > 0:
-                print(f"✅ Profil mis à jour avec succès")
+                print(f" Profil mis à jour avec succès")
                 print(f"   Champs modifiés : {', '.join(updates.keys())}")
                 
                 # Afficher le profil mis à jour
                 updated_profile = self.db.student_profiles.find_one({"student_id": student_id})
-                print(f"\n📋 Profil actuel :")
+                print(f"\n Profil actuel :")
                 print(f"   Nom : {updated_profile.get('name')}")
                 print(f"   Email : {updated_profile.get('email')}")
                 print(f"   Téléphone : {updated_profile.get('phone')}")
@@ -179,14 +184,14 @@ class LearnTrackCRUD:
             
             # Afficher les résultats
             if suspicious_students:
-                print(f"⚠️  {len(suspicious_students)} étudiant(s) suspect(s) détecté(s) !\n")
+                print(f"  {len(suspicious_students)} étudiant(s) suspect(s) détecté(s) !\n")
                 
                 for alert in suspicious_students:
                     print(f" Student_{alert['student_id']} :")
                     print(f"   Région 1 : {alert['region1']} à {alert['time1'].strftime('%H:%M:%S')}")
                     print(f"   Région 2 : {alert['region2']} à {alert['time2'].strftime('%H:%M:%S')}")
                     print(f"   Différence : {alert['time_diff_minutes']} minutes")
-                    print(f"   💡 Partage de compte possible !\n")
+                    print(f"    Partage de compte possible !\n")
             else:
                 print(" Aucune activité suspecte détectée")
             
@@ -242,9 +247,18 @@ class LearnTrackCRUD:
                     "course_id": "$_id",
                     "total_activities": 1,
                     "unique_students_count": {"$size": "$unique_students"},
+                    # "avg_activities_per_student": {
+                    #     "$divide": ["$total_activities", {"$size": "$unique_students"}]
+                    # },
                     "avg_activities_per_student": {
-                        "$divide": ["$total_activities", {"$size": "$unique_students"}]
+                        "$cond": [
+                            { "$gt": [ { "$size": "$unique_students" }, 0 ] },
+                            { "$divide": [ "$total_activities", { "$size": "$unique_students" } ] },
+                            0
+                        ]
                     },
+
+                    
                     "total_video_hours": {
                         "$divide": ["$total_video_time", 3600]
                     },
@@ -278,19 +292,19 @@ class LearnTrackCRUD:
                 
                 # Sauvegarder dans la collection daily_reports
                 report_doc = {
-                    "date": date,
+                    "date": date.isoformat(),
                     "courses": reports,
                     "generated_at": datetime.now()
                 }
                 self.db.daily_reports.insert_one(report_doc)
-                print("💾 Rapport sauvegardé dans daily_reports")
+                print(" Rapport sauvegardé dans daily_reports")
             else:
-                print("⚠️  Aucune activité trouvée pour cette date")
+                print("  Aucune activité trouvée pour cette date")
             
             return reports
             
         except Exception as e:
-            print(f"❌ Erreur : {e}")
+            print(f" Erreur : {e}")
             return []
     
     # ==================== Q6 : MAINTAIN ENGAGEMENT SCORE ====================
